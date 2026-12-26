@@ -1,14 +1,32 @@
 # ▂▄▆█▆▄▂ Afterglow
 
-A keyboard-driven shader stack editor for Ghostty on Linux. Pick effects in the order you want them to run, try the mix in a separate window, then apply it across your terminals.
+**Your terminal, but it moves with your typing and your music.**
 
-![Four original shaders running on simulated terminal input](epic.gif)
+![Soliton, Fibonacci, Flux and Acid reacting to typing](epic.gif)
 
-The preview renders the GLSL offscreen with simulated cursor movement and audio levels.
+Afterglow is a set of original shaders for [Ghostty](https://ghostty.org) on Linux, and a small
+editor for mixing them. Electrons orbit your cursor. A magnetic field tightens as you type.
+Put some music on and the bass, mids and highs drive the light.
 
-## Epic collection
+<sub>The preview is rendered offscreen, with simulated typing and sound.</sub>
 
-Five Epic shaders ship with Afterglow. Launch a separate window with `afterglow launch shell soliton --audio` or apply the visual effect across Ghostty with `afterglow soliton`.
+## Try it
+
+You need Ghostty 1.4 and Node.js 24 or newer. There are no npm packages to install.
+
+```sh
+git clone https://github.com/etensor/afterglow
+cd afterglow
+mkdir -p ~/.local/bin && ln -s "$PWD/afterglow.ts" ~/.local/bin/afterglow
+
+afterglow launch shell soliton           # one new window, your setup untouched
+afterglow launch shell soliton --audio   # the same, listening to your music
+afterglow                                # open the editor and mix your own
+```
+
+Keep the folder where it is, and make sure `~/.local/bin` is in your PATH.
+
+## The shaders
 
 | Vibe | What moves |
 | --- | --- |
@@ -18,29 +36,23 @@ Five Epic shaders ship with Afterglow. Launch a separate window with `afterglow 
 | `acid` | Slow liquid contours flow across the pane. Bass and mids brighten the field and highs shift its colors. |
 | `resonance` | Seven slow waves ripple along the bottom edge. Bass shapes the swell and mids and highs add light and color. |
 
-Ghostty supplies cursor changes, so navigation and terminal output can trigger motion too. The `halftone` and `tunnel` presets use dedicated shaders that add texture to dark backgrounds and preserve brighter text. The raw third-party effects remain available in the library.
+`halftone` and `tunnel` are there too, for quieter texture on dark backgrounds.
 
-Run `afterglow --install` to link all seven files into `~/.config/ghostty/shaders/ghostty/`. Applying a preset links its shaders on demand. Existing files take precedence. Previews can read directly from the checkout. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
+Like one? `afterglow soliton` applies it to every Ghostty window. `afterglow off` clears it.
 
-## Launch an agent
+## Give each agent its own look
+
+If you keep several coding agents open, it helps to tell them apart at a glance:
 
 ```sh
 afterglow launch codex                 # Soliton
 afterglow launch claude                # Flux
-afterglow launch codex fibonacci       # any built-in or saved vibe
-afterglow launch shell                 # current stack
-afterglow launch shell soliton --audio # Soliton + Resonance
+afterglow launch codex fibonacci       # or any look you like
 ```
 
-Each command starts a separate Ghostty GTK instance in the current working directory. The window gets its own shader stack. Agent commands must be on your PATH.
+Each one opens in its own window, in the folder you're in, with its own shaders.
 
-### Playback sync (experimental)
-
-With `--audio` or **a** in the editor, Afterglow adds Resonance and starts `parec` in that window. It reads the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service. The analyzer runs locally on 40 ms frames and discards samples after calculating bass, midrange and treble levels. The bands shape the effects' swell, glow and color. The low bands also drive the pulse phase in Flux.
-
-All five Epic shaders read the same audio signal. The helper sends OSC 4 updates to palette slots 254 and 255. Apps using those indexed colors may change appearance. Close the launched shell or agent to stop the monitor. Ordinary previews and `afterglow resonance` run the quieter autonomous animation. Use Ghostty 1.4 with shader animation enabled.
-
-## Editor
+## Mix your own
 
 ```text
   ▂▄▆█▆▄▂  AFTERGLOW                                      ● unsaved
@@ -57,21 +69,39 @@ All five Epic shaders read the same audio signal. The helper sends OSC 4 updates
   s save  v load  p preview  a audio  Enter apply  r undo  q quit
 ```
 
-## Install
-
-Use Node.js 24 or newer. From this checkout, run
+Pick effects in the order they should run, preview the mix in a separate window, and save it
+as a *vibe* you can call by name:
 
 ```sh
-mkdir -p ~/.local/bin
-ln -s "$PWD/afterglow.ts" ~/.local/bin/afterglow
-afterglow
+afterglow --save daily     # remember what you have now
+afterglow midnight         # switch to another look
+afterglow daily            # and back
 ```
 
-Keep the checkout in place and include `~/.local/bin` in your PATH. You can also run `./afterglow.ts` directly. There are no npm dependencies.
+Your Ghostty config is backed up before the first change, and only the shader lines are touched.
 
-Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. For more mixes, add shaders such as [sahaj-b's cursor shaders](https://github.com/sahaj-b/ghostty-cursor-shaders). Existing passes outside the library appear too. A `!` flags a missing file.
+## The details
 
-## Named vibes
+<details>
+<summary><b>Editor keys</b></summary>
+
+Press **c** to start fresh. Use **↑/↓** or **j/k** to browse and **Space** to add a shader to the end or remove it. **Tab** switches between the library and render order. On narrow terminals it switches the visible pane.
+
+| Key | Action |
+| --- | --- |
+| `-` / `+` | Move a selected pass earlier / later |
+| `p` | Launch a separate Ghostty GTK instance with the draft stack |
+| `a` | Preview the draft with playback sync in a separate window |
+| `Enter` | Save and request a reload via D-Bus |
+| `r` | Restore the last saved stack |
+| `q` / `Esc` | Quit and discard unsaved changes |
+
+Ghostty runs pass 01 first. Reloading applies the saved stack to all open terminals in the instance. Close the preview window when you're done. Use `afterglow --no-reload` for manual reloads or `afterglow --list` to print the saved order.
+
+</details>
+
+<details>
+<summary><b>More about vibes</b></summary>
 
 Press **s** to name the draft, even before applying it. Press **v** to browse vibes, then **Enter** to load one into the editor. Preview with **p** or press **Enter** again to apply. **Esc** closes either dialog.
 
@@ -91,25 +121,44 @@ More mixes include `ion`, `ember`, `echo`, `analog`, `halftone`, `tunnel`, `supe
 
 Names take up to 32 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Each vibe lives in `~/.config/afterglow/vibes/<name>.json` under the same XDG config root. Personal mixes override built-ins except `off`. Use `afterglow --replace daily` to overwrite an existing mix with the applied stack. Remove its JSON file to forget it. A missing shader cancels the switch before the config is written.
 
-## Mix a stack
+</details>
 
-Press **c** to start fresh. Use **↑/↓** or **j/k** to browse and **Space** to add a shader to the end or remove it. **Tab** switches between the library and render order. On narrow terminals it switches the visible pane.
+<details>
+<summary><b>How it listens to music (experimental)</b></summary>
 
-| Key | Action |
-| --- | --- |
-| `-` / `+` | Move a selected pass earlier / later |
-| `p` | Launch a separate Ghostty GTK instance with the draft stack |
-| `a` | Preview the draft with playback sync in a separate window |
-| `Enter` | Save and request a reload via D-Bus |
-| `r` | Restore the last saved stack |
-| `q` / `Esc` | Quit and discard unsaved changes |
+With `--audio` or **a** in the editor, Afterglow adds Resonance and starts `parec` in that window. It reads the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service. The analyzer runs locally on 40 ms frames and discards samples after calculating bass, midrange and treble levels. The bands shape the effects' swell, glow and color. The low bands also drive the pulse phase in Flux.
 
-Ghostty runs pass 01 first. Reloading applies the saved stack to all open terminals in the instance. Close the preview window when you're done. Use `afterglow --no-reload` for manual reloads or `afterglow --list` to print the saved order.
+All five main shaders read the same audio signal. The helper sends OSC 4 updates to palette slots 254 and 255. Apps using those indexed colors may change appearance. Close the launched shell or agent to stop the monitor. Ordinary previews and `afterglow resonance` run the quieter autonomous animation. Use Ghostty 1.4 with shader animation enabled.
 
-## Config edits
+</details>
+
+<details>
+<summary><b>Where the shaders live</b></summary>
+
+Ghostty supplies cursor changes, so navigation and terminal output can trigger motion too. The `halftone` and `tunnel` presets use dedicated shaders that add texture to dark backgrounds and preserve brighter text. The raw third-party effects remain available in the library.
+
+Run `afterglow --install` to link all seven files into `~/.config/ghostty/shaders/ghostty/`. Applying a preset links its shaders on demand. Existing files take precedence. Previews can read directly from the checkout. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
+
+Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. For more mixes, add shaders such as [sahaj-b's cursor shaders](https://github.com/sahaj-b/ghostty-cursor-shaders). Existing passes outside the library appear too. A `!` flags a missing file.
+
+</details>
+
+<details>
+<summary><b>What happens to my config file</b></summary>
 
 The first save creates `config.ghostty.afterglow.bak` beside the config. Afterglow replaces active `custom-shader` lines with a single ordered block at the first directive, using relative paths. With no existing directives it appends the block. Clearing and saving removes every active pass. Comments and other settings keep their original formatting.
 
 Only the main file is edited. If you also set shaders in included files, Ghostty can load additional passes. If the file changes during a session, reopen Afterglow before saving. Ghostty compiles shaders at render time, so check its logs if a pass has no visible effect.
 
-Run the tests with `node --test *.test.ts`.
+</details>
+
+## How it was made
+
+I gave the same idea to two coding agents to see what each would do with it. This one was
+made by Codex. I set the direction, lived with the result, and kept sending shaders back
+until they felt right: too fast, too close to the text, too jumpy. The other one, made with
+help from Claude, is [ghostfx](https://github.com/etensor/ghostfx), which is more about managing
+your shader stack. They came out so different that I kept both.
+
+Run the tests with `node --test *.test.ts`. Ideas and bug reports are welcome in the
+[issues](https://github.com/etensor/afterglow/issues).
