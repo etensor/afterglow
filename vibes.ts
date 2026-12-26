@@ -6,7 +6,7 @@ import { collection, currentPath, shaderPath } from './collection.ts'
 const presets = new Map([
   ['focus', ['cursor_tail']],
   ['midnight', ['cursor_warp', 'ripple_rectangle_cursor']],
-  ['cyberpunk', ['electric-modes', 'bloom', 'crt']],
+  ['cyberpunk', ['electric-modes', 'bloom', 'bettercrt']],
   ['off', []],
 ])
 const valid = /^[a-z0-9][a-z0-9_-]{0,31}$/

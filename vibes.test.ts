@@ -11,7 +11,7 @@ test('switch, clear and restore a named stack from the CLI', t => {
   const config = join(root, 'ghostty/config.ghostty')
   const folder = join(root, 'ghostty/shaders/ghostty')
   mkdirSync(folder, { recursive: true })
-  for (const file of ['cursor_tail', 'bloom', 'crt', 'electric-modes']) {
+  for (const file of ['cursor_tail', 'bloom', 'bettercrt', 'electric-modes']) {
     writeFileSync(join(folder, file + '.glsl'), '')
   }
   writeFileSync(config, '# effects\n')
@@ -22,7 +22,7 @@ test('switch, clear and restore a named stack from the CLI', t => {
   }
   assert.equal(run('cyberpunk').status, 0)
   const mix = readFileSync(config, 'utf8')
-  assert.match(mix, /electric-modes.*bloom.*crt/s)
+  assert.match(mix, /electric-modes.*bloom.*bettercrt/s)
   assert.equal(run('--save', 'night').status, 0)
   assert.equal(run('off').status, 0)
   assert.equal(readFileSync(config, 'utf8'), '# effects\n')
