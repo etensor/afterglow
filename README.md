@@ -14,7 +14,7 @@ A keyboard-driven shader stack editor for Ghostty on Linux. Pick effects in the 
   ─────────────────────────────────────────────────────────────────
   Pass 01 · shaders/ghostty/cursor_blaze.glsl
   ↑↓ navigate   Space toggle   Tab switch   +/- move   c clear
-  p preview     Enter apply    r revert     q quit
+  s save vibe  v load  p preview  Enter apply  r revert  q quit
 ```
 
 ## Install
@@ -30,6 +30,24 @@ afterglow
 Keep the checkout in place and include `~/.local/bin` in your PATH. You can also run `./afterglow.ts` directly. There are no npm dependencies.
 
 Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. Bring your own shaders, for example [sahaj-b's cursor shaders](https://github.com/sahaj-b/ghostty-cursor-shaders). Existing passes outside the library appear too. A `!` flags a missing file.
+
+## Named vibes
+
+Press **s** to name the draft, even before applying it. Press **v** to browse vibes, then **Enter** to load one into the editor. Preview with **p** or press **Enter** again to apply. **Esc** closes either dialog.
+
+From a shell, a vibe name applies the stack immediately.
+
+```sh
+afterglow --save daily     # remember the current config
+afterglow --vibes          # show pass order and missing shaders
+afterglow focus            # cursor_tail
+afterglow midnight         # cursor_warp → ripple_rectangle_cursor
+afterglow cyberpunk        # electric-modes → bloom → crt
+afterglow off              # clear all passes
+afterglow daily            # restore your mix
+```
+
+Names take up to 32 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Each vibe lives in `~/.config/afterglow/vibes/<name>.json` under the same XDG config root. Personal mixes override built-ins except `off`. Use `afterglow --replace daily` to overwrite an existing mix with the applied stack. Remove its JSON file to forget it. A missing shader cancels the switch before the config is written.
 
 ## Mix a stack
 
@@ -51,4 +69,4 @@ The first save creates `config.ghostty.afterglow.bak` beside the config. Aftergl
 
 Only the main file is edited. If you also set shaders in included files, Ghostty can load additional passes. If the file changes during a session, reopen Afterglow before saving. Ghostty compiles shaders at render time, so check its logs if a pass has no visible effect.
 
-Run the config tests with `node stack.test.ts`.
+Run the tests with `node --test *.test.ts`.

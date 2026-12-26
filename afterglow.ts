@@ -5,13 +5,16 @@ import { homedir } from 'node:os'
 import { spawn, spawnSync } from 'node:child_process'
 import { emitKeypressEvents, type Key } from 'node:readline'
 import { stdin, stdout } from 'node:process'
+import { loadVibe, names, saveVibe } from './vibes.ts'
 import { library, parse, save } from './stack.ts'
 
 const root = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
 const path = join(root, 'ghostty/config.ghostty')
-if (process.argv.includes('--help')) {
-  console.log('afterglow [--list] [--no-reload]\n\nEdit ' + path +
-    '\nSpace selects · Tab switches panes · +/- moves · p previews · Enter saves · q quits')
+const folder = join(root, 'afterglow/vibes')
+const args = process.argv.slice(2).filter(arg => arg !== '--no-reload')
+if (args.includes('--help')) {
+  console.log('afterglow [NAME] [--no-reload]\nafterglow --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
+    '\nSpace selects · Tab switches panes · +/- moves · s saves vibe · v loads · p previews · Enter applies · q quits')
   process.exit()
 }
 if (!existsSync(path)) {
@@ -26,8 +29,43 @@ const files = [...new Set([...library(path), ...saved])]
 const absolute = (file: string) => resolve(dirname(path), file)
 const missing = new Set(files.filter(file => !existsSync(absolute(file))))
 const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '?')
-if (process.argv.includes('--list')) {
-  saved.forEach((file, i) => console.log(i + 1, clean(file)))
+let right = false
+let cursor = 0
+let pass = 0
+let message = ''
+let modal: 'save' | 'load' | undefined
+let draftName = ''
+let choices: string[] = []
+let selected = 0
+const dirty = () => stack.length !== saved.length || stack.some((file, i) => file !== saved[i])
+const readVibe = (name: string) => loadVibe(folder, dirname(path), name)
+const describe = (paths: string[]) => paths.map(file => basename(file, '.glsl')).join(' → ') || 'no shaders'
+
+function command() {
+  const [action, name] = args
+  if (args.length === 1 && action === '--list') {
+    saved.forEach((file, i) => console.log(i + 1, clean(file)))
+  } else if (args.length === 1 && action === '--vibes') {
+    for (const vibe of names(folder)) {
+      try { console.log(vibe.padEnd(16), clean(describe(readVibe(vibe)))) }
+      catch (error) { console.log(vibe.padEnd(16), clean((error as Error).message)) }
+    }
+  } else if (args.length === 2 && ['--save', '--replace'].includes(action)) {
+    saveVibe(folder, name, saved, action === '--replace')
+    console.log('Saved vibe · ' + name)
+  } else if (args.length === 1 && !action.startsWith('-')) {
+    stack = readVibe(action)
+    apply()
+    console.log(action + ' · ' + message)
+  } else throw new Error('Invalid arguments. Run afterglow --help')
+}
+
+if (args.length) {
+  try { command() }
+  catch (error) {
+    console.error(clean((error as Error).message))
+    process.exit(1)
+  }
   process.exit()
 }
 if (!stdin.isTTY || !stdout.isTTY) {
@@ -35,11 +73,6 @@ if (!stdin.isTTY || !stdout.isTTY) {
   process.exit(1)
 }
 
-let right = false
-let cursor = 0
-let pass = 0
-let message = ''
-const dirty = () => stack.length !== saved.length || stack.some((file, i) => file !== saved[i])
 const reset = '\x1b[0m'
 const mint = '38;5;121'
 const violet = '38;5;147'
@@ -82,9 +115,29 @@ function draw() {
     stdout.write('\x1b[H\x1b[JResize to 36×11 · q quits')
     return
   }
+  if (modal) {
+    const lines = [paint(mint, modal === 'save' ? 'SAVE VIBE' : 'LOAD VIBE'), '']
+    if (modal === 'save') {
+      lines.push('› ' + draftName + '▏', fit(clean(describe(stack)), w))
+    } else {
+      const start = Math.max(0, selected - (h - 7))
+      for (const name of choices.slice(start, start + h - 6)) {
+        const active = name === choices[selected]
+        let detail: string
+        try { detail = describe(readVibe(name)) }
+        catch (error) { detail = (error as Error).message }
+        const row = fit((active ? '› ' : '  ') + name.padEnd(14) + ' ' + clean(detail), w)
+        lines.push(active ? paint(mint, row) : row)
+      }
+    }
+    lines.push('', paint(amber, fit(clean(message), w)), paint(violet, modal === 'save'
+      ? 'Enter save · Esc cancel' : '↑↓ pick · Enter load · Esc back'))
+    stdout.write('\x1b[H\x1b[J  ' + lines.join('\r\n  '))
+    return
+  }
   const dual = w >= 64
   const width = dual ? Math.floor((w - 3) / 2) : w
-  const height = Math.min(h - 9, Math.max(5, files.length, stack.length))
+  const height = Math.min(h - 10, Math.max(5, files.length, stack.length))
   const left = pane(!right, width, height, files, cursor, false)
   const order = pane(right, dual ? w - width - 3 : width, height, stack, pass, true)
   const status = dirty() ? '● unsaved' : '✓ saved'
@@ -102,8 +155,8 @@ function draw() {
   rows.push(paint(message ? amber : dim, fit(clean(message || detail), w)))
   const keys = dual
     ? ['↑↓ navigate   Space toggle   Tab switch   +/- move   c clear',
-       'p preview     Enter apply    r revert     q quit']
-    : ['↑↓ move  Space pick  Tab pane', '+/- order  p preview  c clear', 'Enter apply  r revert  q quit']
+       's save vibe  v load  p preview  Enter apply  r revert  q quit']
+    : ['↑↓ move  Space pick  Tab pane', '+/- order  p preview  c clear', 's save vibe  v load  r revert', 'Enter apply  q quit']
   rows.push(...keys.map(key => paint(violet, key)))
   const margin = ' '.repeat(Math.floor((stdout.columns - w) / 2))
   stdout.write('\x1b[H' + rows.map(row => margin + row + '\x1b[K').join('\r\n') + '\x1b[J')
@@ -145,10 +198,41 @@ function apply() {
 
 function handle(key: Key, input: string) {
   const name = key.name
-  if (name === 'q' || name === 'escape' || (key.ctrl && name === 'c')) process.exit()
+  if (key.ctrl && name === 'c') process.exit()
+  if (modal) {
+    message = ''
+    if (name === 'escape') modal = undefined
+    else if (modal === 'save') {
+      if (name === 'return') {
+        saveVibe(folder, draftName, stack, false)
+        message = 'Saved vibe · ' + draftName
+        modal = undefined
+      } else if (name === 'backspace') draftName = draftName.slice(0, -1)
+      else if (input && /^[a-z0-9_-]$/.test(input) && draftName.length < 32) draftName += input
+    } else if (name === 'return') {
+      stack = readVibe(choices[selected])
+      for (const file of stack) {
+        if (!files.includes(file)) files.push(file)
+      }
+      pass = 0
+      right = true
+      message = choices[selected] + ' · Enter to apply'
+      modal = undefined
+    } else if (name === 'up' || name === 'k') selected = Math.max(0, selected - 1)
+    else if (name === 'down' || name === 'j') selected = Math.min(choices.length - 1, selected + 1)
+    return
+  }
+  if (name === 'q' || name === 'escape') process.exit()
   message = ''
   const index = right ? pass : stack.indexOf(files[cursor])
-  if (name === 'tab' || name === 'left' || name === 'right') {
+  if (name === 's') {
+    draftName = ''
+    modal = 'save'
+  } else if (name === 'v') {
+    choices = names(folder)
+    selected = 0
+    modal = 'load'
+  } else if (name === 'tab' || name === 'left' || name === 'right') {
     right = name === 'tab' ? !right : name === 'right'
   } else if (['up', 'down', 'j', 'k'].includes(name ?? '')) {
     const step = name === 'up' || name === 'k' ? -1 : 1

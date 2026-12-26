@@ -1,0 +1,72 @@
+import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+
+const presets = new Map([
+  ['focus', ['cursor_tail']],
+  ['midnight', ['cursor_warp', 'ripple_rectangle_cursor']],
+  ['cyberpunk', ['electric-modes', 'bloom', 'crt']],
+  ['off', []],
+])
+const valid = /^[a-z0-9][a-z0-9_-]{0,31}$/
+
+function checkName(name: string) {
+  if (!valid.test(name)) throw new Error('Use 1–32 lowercase letters, digits, _ or - starting with a letter or digit')
+}
+
+export function names(folder: string) {
+  const result = new Set(presets.keys())
+  try {
+    for (const file of readdirSync(folder).sort()) {
+      const name = file.slice(0, -5)
+      if (file.endsWith('.json') && valid.test(name)) result.add(name)
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  return [...result]
+}
+
+export function loadVibe(folder: string, root: string, name: string): string[] {
+  checkName(name)
+  if (name === 'off') return []
+  let paths: unknown
+  try {
+    paths = JSON.parse(readFileSync(join(folder, name + '.json'), 'utf8'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    const preset = presets.get(name)
+    if (!preset) throw new Error('Unknown vibe. Run afterglow --vibes')
+    paths = preset.map(id => 'shaders/ghostty/' + id + '.glsl')
+  }
+  if (!Array.isArray(paths)) throw new Error('Invalid vibe file')
+  for (const path of paths) {
+    if (typeof path !== 'string' || !path || path.trim() !== path || /[\x00-\x1f"]/.test(path)) {
+      throw new Error('Invalid shader path')
+    }
+    if (!statSync(resolve(root, path), { throwIfNoEntry: false })?.isFile()) {
+      throw new Error('Missing shader · ' + path)
+    }
+  }
+  return paths
+}
+
+export function saveVibe(folder: string, name: string, stack: string[], replace: boolean) {
+  checkName(name)
+  if (name === 'off') throw new Error('off is reserved')
+  mkdirSync(folder, { recursive: true, mode: 0o700 })
+  const file = join(folder, name + '.json')
+  const temp = join(folder, randomUUID() + '.tmp')
+  try {
+    writeFileSync(temp, JSON.stringify(stack, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+    if (replace) renameSync(temp, file)
+    else linkSync(temp, file)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error('Name taken · choose another or use --replace')
+    throw error
+  } finally {
+    try { unlinkSync(temp) } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+  }
+}
