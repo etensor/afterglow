@@ -162,3 +162,5 @@ your shader stack. They came out so different that I kept both.
 
 Run the tests with `node --test *.test.ts`. Ideas and bug reports are welcome in the
 [issues](https://github.com/etensor/afterglow/issues).
+
+MIT licensed.
