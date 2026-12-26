@@ -25,5 +25,6 @@ void mainImage(out vec4 color, in vec2 pixel) {
         float glow = exp(-.12*d);
         light += palette * (.19*core + .034*glow) * (.4+bands.g+.8*bands.b+key);
     }
-    color.rgb += (1.0-color.rgb) * min(light,vec3(.65)) * color.a;
+    float ink = 1.0-smoothstep(.16,.34,max(color.r,max(color.g,color.b)));
+    color.rgb += (1.0-color.rgb) * min(light,vec3(.65)) * color.a * ink;
 }

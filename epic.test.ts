@@ -1,24 +1,28 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readlinkSync, unlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { analyzer } from './audio.ts'
-import { epicFiles, installShaders, shaderPath } from './collection.ts'
+import { bundledFiles, installShaders, shaderPath } from './collection.ts'
 import { windowArgs } from './launch.ts'
 import { loadVibe } from './vibes.ts'
 
 test('bundled vibes preview from a clean checkout and keep local edits after installation', t => {
   const root = mkdtempSync(join(tmpdir(), 'afterglow-'))
   t.after(() => rmSync(root, { recursive: true }))
-  assert.deepEqual(loadVibe(root, root, 'soliton'), ['shaders/afterglow/soliton.glsl'])
-  const original = epicFiles.map(file => readFileSync(shaderPath(root, file)))
-  installShaders(root, epicFiles)
-  assert.deepEqual(epicFiles.map(file => readFileSync(join(root, file))), original)
-  const edited = join(root, epicFiles[0])
+  assert.deepEqual(loadVibe(root, root, 'soliton'), ['shaders/ghostty/soliton.glsl'])
+  writeFileSync(join(root, 'legacy.json'), '["shaders/afterglow/flux.glsl"]')
+  assert.deepEqual(loadVibe(root, root, 'legacy'), ['shaders/ghostty/flux.glsl'])
+  const original = bundledFiles.map(file => readFileSync(shaderPath(root, file)))
+  installShaders(root, bundledFiles)
+  assert.deepEqual(bundledFiles.map(file => readFileSync(join(root, file))), original)
+  const edited = join(root, bundledFiles[0])
+  assert.equal(readlinkSync(edited), join(import.meta.dirname, 'shaders/soliton.glsl'))
+  unlinkSync(edited)
   writeFileSync(edited, '// custom')
-  installShaders(root, epicFiles)
-  assert.equal(readFileSync(shaderPath(root, epicFiles[0]), 'utf8'), '// custom')
+  installShaders(root, bundledFiles)
+  assert.equal(readFileSync(shaderPath(root, bundledFiles[0]), 'utf8'), '// custom')
 })
 
 test('the new instance resets inherited passes before starting the agent', () => {

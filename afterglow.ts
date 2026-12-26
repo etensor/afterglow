@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { emitKeypressEvents, type Key } from 'node:readline'
 import { stdin, stdout } from 'node:process'
 import { loadVibe, names, saveVibe } from './vibes.ts'
-import { epicFiles, installShaders, shaderPath, vibeLabel } from './collection.ts'
+import { bundledFiles, currentPath, epicFiles, installShaders, shaderPath, vibeLabel } from './collection.ts'
 import { openWindow } from './launch.ts'
 import { library, parse, save } from './stack.ts'
 
@@ -15,8 +15,8 @@ const path = join(root, 'ghostty/config.ghostty')
 const folder = join(root, 'afterglow/vibes')
 const args = process.argv.slice(2).filter(arg => arg !== '--no-reload')
 if (args.includes('--help')) {
-  console.log('afterglow [NAME] [--no-reload]\nafterglow launch shell|codex|claude [VIBE] [--audio]\nafterglow --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
-    '\nSpace selects · Tab switches panes · +/- moves · s saves vibe · v loads · p previews · Enter applies · q quits')
+  console.log('afterglow [NAME] [--no-reload]\nafterglow launch shell|codex|claude [VIBE] [--audio]\nafterglow --install | --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
+    '\nSpace selects · Tab switches panes · +/- moves · s saves vibe · v loads · p previews · a previews with audio · Enter applies · q quits')
   process.exit()
 }
 if (!existsSync(path)) {
@@ -25,9 +25,9 @@ if (!existsSync(path)) {
 }
 const config = realpathSync(path)
 let source = readFileSync(config, 'utf8')
-let saved = parse(source, path)
+let saved = parse(source, path).map(currentPath)
 let stack = saved.slice()
-const files = [...new Set([...epicFiles, ...library(path), ...saved])]
+const files = [...new Set([...bundledFiles, ...library(path), ...saved])]
 const absolute = (file: string) => shaderPath(dirname(path), file)
 const missing = new Set(files.filter(file => !existsSync(absolute(file))))
 const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '?')
@@ -43,6 +43,12 @@ const dirty = () => stack.length !== saved.length || stack.some((file, i) => fil
 const readVibe = (name: string) => loadVibe(folder, dirname(path), name)
 const describe = (paths: string[]) => paths.map(file => basename(file, '.glsl')).join(' → ') || 'no shaders'
 
+function windowShaders(passes: string[], audio: boolean) {
+  const ribbon = 'shaders/ghostty/resonance.glsl'
+  const mix = audio && !passes.includes(ribbon) ? [...passes, ribbon] : passes
+  return mix.map(absolute)
+}
+
 function command() {
   const [action, name] = args
   if (action === 'launch' && args.length > 1) {
@@ -51,15 +57,16 @@ function command() {
     if (options.length > 1) throw new Error('Expected a single vibe name')
     const defaults = new Map([['codex', 'soliton'], ['claude', 'flux']])
     const vibe = options[0] ?? defaults.get(name)
-    const passes = vibe ? readVibe(vibe) : saved.slice()
-    const ribbon = 'shaders/afterglow/resonance.glsl'
-    if (audio && !passes.includes(ribbon)) passes.push(ribbon)
-    openWindow(passes.map(absolute), name, audio, reason => {
+    const passes = vibe ? readVibe(vibe) : saved
+    openWindow(windowShaders(passes, audio), name, audio, reason => {
       console.error(clean(reason))
       process.exitCode = 1
     })
+  } else if (args.length === 1 && action === '--install') {
+    const count = installShaders(dirname(path), bundledFiles)
+    console.log('Linked ' + count + ' shaders in ' + join(dirname(path), 'shaders/ghostty'))
   } else if (args.length === 1 && action === '--list') {
-    saved.forEach((file, i) => console.log(i + 1, clean(file)))
+    parse(source, path).forEach((file, i) => console.log(i + 1, clean(file)))
   } else if (args.length === 1 && action === '--vibes') {
     for (const vibe of names(folder)) {
       try { console.log(vibeLabel(vibe).padEnd(19), clean(describe(readVibe(vibe)))) }
@@ -165,19 +172,20 @@ function draw() {
   const file = right ? stack[pass] : files[cursor]
   const position = right ? pass : stack.indexOf(file)
   const prefix = position < 0 ? '' : 'Pass ' + number(position + 1) + ' · '
-  const detail = file ? (missing.has(file) ? 'Missing · ' : prefix) + file : 'Add passes with Space in Library'
+  const hint = file === 'shaders/ghostty/dither.glsl' ? ' · Try halftone for text' : ''
+  const detail = file ? (missing.has(file) ? 'Missing · ' : prefix) + file + hint : 'Add passes with Space in Library'
   rows.push(paint(message ? amber : dim, fit(clean(message || detail), w)))
   const keys = dual
     ? ['↑↓ navigate   Space toggle   Tab switch   +/- move   c clear',
-       's save vibe  v load  p preview  Enter apply  r revert  q quit']
-    : ['↑↓ move  Space pick  Tab pane', '+/- order  p preview  c clear', 's save vibe  v load  r revert', 'Enter apply  q quit']
+       's save  v load  p preview  a audio  Enter apply  r undo  q quit']
+    : ['↑↓ move  Space pick  Tab pane', '+/- order  p preview  c clear', 's save vibe  v load  r revert', 'a audio  Enter apply  q quit']
   rows.push(...keys.map(key => paint(violet, key)))
   const margin = ' '.repeat(Math.floor((stdout.columns - w) / 2))
   stdout.write('\x1b[H' + rows.map(row => margin + row + '\x1b[K').join('\r\n') + '\x1b[J')
 }
 
-function preview() {
-  const child = openWindow(stack.map(absolute), 'shell', false, reason => {
+function preview(audio: boolean) {
+  const child = openWindow(windowShaders(stack, audio), 'shell', audio, reason => {
     message = reason
     draw()
   })
@@ -187,16 +195,17 @@ function preview() {
       draw()
     }
   })
-  message = 'Preview requested in a separate window'
+  message = audio ? 'Audio preview · playback monitor' : 'Preview requested in a separate window'
 }
 
 function apply() {
   const restored = installShaders(dirname(path), stack)
-  if (!dirty() && !restored) {
+  const migrate = parse(source, path).some(file => currentPath(file) !== file)
+  if (!dirty() && !restored && !migrate) {
     message = 'Already saved'
     return
   }
-  if (dirty()) source = save(config, source, stack)
+  if (dirty() || migrate) source = save(config, source, stack)
   saved = stack.slice()
   const reload = !process.argv.includes('--no-reload') && spawnSync('gdbus', [
     'call', '--session', '--dest', 'com.mitchellh.ghostty',
@@ -263,7 +272,7 @@ function handle(key: Key, input: string) {
     }
   } else if (name === 'c') stack = []
   else if (name === 'r') stack = saved.slice()
-  else if (name === 'p') preview()
+  else if (name === 'p' || name === 'a') preview(name === 'a')
   else if (name === 'return') apply()
   cursor = Math.max(0, Math.min(cursor, files.length - 1))
   pass = Math.max(0, Math.min(pass, stack.length - 1))

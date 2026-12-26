@@ -1,7 +1,7 @@
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { collection, shaderPath } from './collection.ts'
+import { collection, currentPath, shaderPath } from './collection.ts'
 
 const presets = new Map([
   ['focus', ['cursor_tail']],
@@ -45,11 +45,11 @@ export function loadVibe(folder: string, root: string, name: string): string[] {
     if (typeof path !== 'string' || !path || path.trim() !== path || /[\x00-\x1f"]/.test(path)) {
       throw new Error('Invalid shader path')
     }
-    if (!statSync(shaderPath(root, path), { throwIfNoEntry: false })?.isFile()) {
+    if (!statSync(shaderPath(root, currentPath(path)), { throwIfNoEntry: false })?.isFile()) {
       throw new Error('Missing shader · ' + path)
     }
   }
-  return paths
+  return paths.map(currentPath)
 }
 
 export function saveVibe(folder: string, name: string, stack: string[], replace: boolean) {
