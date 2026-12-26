@@ -8,18 +8,19 @@ The preview renders the GLSL offscreen with simulated cursor movement and audio 
 
 ## Epic collection
 
-These four shaders ship with Afterglow. Try a stack in a separate window with `afterglow launch shell soliton`, or apply it across Ghostty with `afterglow soliton`.
+Five Epic shaders ship with Afterglow. Launch a separate window with `afterglow launch shell soliton --audio` or apply the visual effect across Ghostty with `afterglow soliton`.
 
 | Vibe | What moves |
 | --- | --- |
-| `soliton` | A six-lobed wave packet leaves a prismatic wake. Crossing a blank cell launches a broader pulse. |
-| `fibonacci` | Amber and jade seeds spiral outward at the golden angle, with radius proportional to the square root of the seed index. |
-| `flux` | Pulses travel along the field lines of two opposite charges aligned with the cursor's last move. |
-| `resonance` | Seven coupled waves ripple along the bottom edge. Add `--audio` when launching a window to follow playback. |
+| `soliton` | Three electrons trace tilted orbits through a two-lobed cloud. Cursor movement pulls the orbits inward. Bass expands them and treble lights the particles. |
+| `fibonacci` | A wide golden-angle spiral turns slowly in blue, sage and amber. Each cursor move sends a ripple across the stars. |
+| `flux` | A spinning dipole contracts with typing. Pulses follow the field lines, picking up speed with playback. |
+| `acid` | Slow liquid contours bend toward cursor activity. Bass stretches the field, mids brighten its edges and highs shift its colors. |
+| `resonance` | Seven coupled waves ripple along the bottom edge and swell under the cursor. |
 
-Ghostty supplies the screen texture, cursor geometry and last change time. Soliton samples contrast in the previous cell to estimate a space. Navigation, output and line breaks also trigger motion. Fast typing can restart a pulse before it finishes. Put Soliton first so it sees the original text.
+Ghostty supplies cursor changes, so navigation and terminal output can trigger motion too. The `halftone` and `tunnel` presets use dedicated shaders that add texture to dark backgrounds and preserve brighter text. The raw third-party effects remain available in the library.
 
-The first apply copies each selected original into `~/.config/ghostty/shaders/afterglow/`. Local copies take precedence, so you can tune them. Remove a local copy and reapply to restore the bundled version.
+Run `afterglow --install` to link all seven files into `~/.config/ghostty/shaders/ghostty/`. Applying a preset links its shaders on demand. Existing files take precedence. Previews can read directly from the checkout. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
 
 ## Launch an agent
 
@@ -35,9 +36,9 @@ Each command starts a separate Ghostty GTK instance in the current working direc
 
 ### Playback sync (experimental)
 
-With `--audio`, Afterglow adds Resonance and starts `parec` in that window. It reads the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service. The analyzer runs locally on 40 ms frames and discards samples after calculating bass, midrange and treble levels. Bass shapes the swell, mids change the ripples, highs shift the hue and the low bands drive phase speed.
+With `--audio` or **a** in the editor, Afterglow adds Resonance and starts `parec` in that window. It reads the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service. The analyzer runs locally on 40 ms frames and discards samples after calculating bass, midrange and treble levels. Bass shapes the swell, mids change the ripples, highs shift the hue and the low bands drive phase speed.
 
-The helper sends OSC 4 updates to palette slots 254 and 255. Apps using those indexed colors may change appearance. Close the launched shell or agent to stop the monitor. Ordinary previews and `afterglow resonance` run the quieter autonomous animation. Use Ghostty 1.4 with shader animation enabled.
+All five Epic shaders read the same audio signal. The helper sends OSC 4 updates to palette slots 254 and 255. Apps using those indexed colors may change appearance. Close the launched shell or agent to stop the monitor. Ordinary previews and `afterglow resonance` run the quieter autonomous animation. Use Ghostty 1.4 with shader animation enabled.
 
 ## Editor
 
@@ -53,7 +54,7 @@ The helper sends OSC 4 updates to palette slots 254 and 255. Apps using those in
   ─────────────────────────────────────────────────────────────────
   Pass 01 · shaders/ghostty/cursor_blaze.glsl
   ↑↓ navigate   Space toggle   Tab switch   +/- move   c clear
-  s save vibe  v load  p preview  Enter apply  r revert  q quit
+  s save  v load  p preview  a audio  Enter apply  r undo  q quit
 ```
 
 ## Install
@@ -98,6 +99,7 @@ Press **c** to start fresh. Use **↑/↓** or **j/k** to browse and **Space** t
 | --- | --- |
 | `-` / `+` | Move a selected pass earlier / later |
 | `p` | Launch a separate Ghostty GTK instance with the draft stack |
+| `a` | Preview the draft with playback sync in a separate window |
 | `Enter` | Save and request a reload via D-Bus |
 | `r` | Restore the last saved stack |
 | `q` / `Esc` | Quit and discard unsaved changes |
