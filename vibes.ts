@@ -1,6 +1,7 @@
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { collection, shaderPath } from './collection.ts'
 
 const presets = new Map([
   ['focus', ['cursor_tail']],
@@ -15,7 +16,7 @@ function checkName(name: string) {
 }
 
 export function names(folder: string) {
-  const result = new Set(presets.keys())
+  const result = new Set([...presets.keys(), ...collection.keys()])
   try {
     for (const file of readdirSync(folder).sort()) {
       const name = file.slice(0, -5)
@@ -36,15 +37,15 @@ export function loadVibe(folder: string, root: string, name: string): string[] {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     const preset = presets.get(name)
-    if (!preset) throw new Error('Unknown vibe. Run afterglow --vibes')
-    paths = preset.map(id => 'shaders/ghostty/' + id + '.glsl')
+    paths = preset?.map(id => 'shaders/ghostty/' + id + '.glsl') ?? collection.get(name)?.slice()
+    if (!paths) throw new Error('Unknown vibe. Run afterglow --vibes')
   }
   if (!Array.isArray(paths)) throw new Error('Invalid vibe file')
   for (const path of paths) {
     if (typeof path !== 'string' || !path || path.trim() !== path || /[\x00-\x1f"]/.test(path)) {
       throw new Error('Invalid shader path')
     }
-    if (!statSync(resolve(root, path), { throwIfNoEntry: false })?.isFile()) {
+    if (!statSync(shaderPath(root, path), { throwIfNoEntry: false })?.isFile()) {
       throw new Error('Missing shader · ' + path)
     }
   }

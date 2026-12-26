@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, basename, join, resolve } from 'node:path'
+import { dirname, basename, join } from 'node:path'
 import { homedir } from 'node:os'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { emitKeypressEvents, type Key } from 'node:readline'
 import { stdin, stdout } from 'node:process'
 import { loadVibe, names, saveVibe } from './vibes.ts'
+import { epicFiles, installShaders, shaderPath, vibeLabel } from './collection.ts'
+import { openWindow } from './launch.ts'
 import { library, parse, save } from './stack.ts'
 
 const root = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
@@ -13,7 +15,7 @@ const path = join(root, 'ghostty/config.ghostty')
 const folder = join(root, 'afterglow/vibes')
 const args = process.argv.slice(2).filter(arg => arg !== '--no-reload')
 if (args.includes('--help')) {
-  console.log('afterglow [NAME] [--no-reload]\nafterglow --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
+  console.log('afterglow [NAME] [--no-reload]\nafterglow launch shell|codex|claude [VIBE] [--audio]\nafterglow --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
     '\nSpace selects · Tab switches panes · +/- moves · s saves vibe · v loads · p previews · Enter applies · q quits')
   process.exit()
 }
@@ -25,8 +27,8 @@ const config = realpathSync(path)
 let source = readFileSync(config, 'utf8')
 let saved = parse(source, path)
 let stack = saved.slice()
-const files = [...new Set([...library(path), ...saved])]
-const absolute = (file: string) => resolve(dirname(path), file)
+const files = [...new Set([...epicFiles, ...library(path), ...saved])]
+const absolute = (file: string) => shaderPath(dirname(path), file)
 const missing = new Set(files.filter(file => !existsSync(absolute(file))))
 const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '?')
 let right = false
@@ -43,12 +45,25 @@ const describe = (paths: string[]) => paths.map(file => basename(file, '.glsl'))
 
 function command() {
   const [action, name] = args
-  if (args.length === 1 && action === '--list') {
+  if (action === 'launch' && args.length > 1) {
+    const audio = args.at(-1) === '--audio'
+    const options = args.slice(2, audio ? -1 : undefined)
+    if (options.length > 1) throw new Error('Expected a single vibe name')
+    const defaults = new Map([['codex', 'soliton'], ['claude', 'flux']])
+    const vibe = options[0] ?? defaults.get(name)
+    const passes = vibe ? readVibe(vibe) : saved.slice()
+    const ribbon = 'shaders/afterglow/resonance.glsl'
+    if (audio && !passes.includes(ribbon)) passes.push(ribbon)
+    openWindow(passes.map(absolute), name, audio, reason => {
+      console.error(clean(reason))
+      process.exitCode = 1
+    })
+  } else if (args.length === 1 && action === '--list') {
     saved.forEach((file, i) => console.log(i + 1, clean(file)))
   } else if (args.length === 1 && action === '--vibes') {
     for (const vibe of names(folder)) {
-      try { console.log(vibe.padEnd(16), clean(describe(readVibe(vibe)))) }
-      catch (error) { console.log(vibe.padEnd(16), clean((error as Error).message)) }
+      try { console.log(vibeLabel(vibe).padEnd(19), clean(describe(readVibe(vibe)))) }
+      catch (error) { console.log(vibeLabel(vibe).padEnd(19), clean((error as Error).message)) }
     }
   } else if (args.length === 2 && ['--save', '--replace'].includes(action)) {
     saveVibe(folder, name, saved, action === '--replace')
@@ -66,9 +81,7 @@ if (args.length) {
     console.error(clean((error as Error).message))
     process.exit(1)
   }
-  process.exit()
-}
-if (!stdin.isTTY || !stdout.isTTY) {
+} else if (!stdin.isTTY || !stdout.isTTY) {
   console.error('Open Afterglow in a terminal or use --list')
   process.exit(1)
 }
@@ -98,7 +111,8 @@ function pane(active: boolean, width: number, height: number, items: string[], i
     }
     const checked = stack.includes(file)
     const marker = queue ? number(i + 1) : checked ? '[✓]' : '[ ]'
-    const label = clean(basename(file, '.glsl')).replace(/[_-]/g, ' ')
+    const title = clean(basename(file, '.glsl')).replace(/[_-]/g, ' ')
+    const label = epicFiles.includes(file) ? title + ' (epic)' : title
     const line = fit(' ' + marker + '  ' + (missing.has(file) ? '! ' : '') + label, width)
     const color = missing.has(file) ? amber : checked ? accent : '39'
     rows.push(active && i === index
@@ -126,7 +140,7 @@ function draw() {
         let detail: string
         try { detail = describe(readVibe(name)) }
         catch (error) { detail = (error as Error).message }
-        const row = fit((active ? '› ' : '  ') + name.padEnd(14) + ' ' + clean(detail), w)
+        const row = fit((active ? '› ' : '  ') + vibeLabel(name).padEnd(17) + ' ' + clean(detail), w)
         lines.push(active ? paint(mint, row) : row)
       }
     }
@@ -163,13 +177,8 @@ function draw() {
 }
 
 function preview() {
-  const child = spawn('ghostty', [
-    '--gtk-single-instance=false', '--custom-shader=',
-    ...stack.map(file => '--custom-shader=' + absolute(file)),
-  ], { detached: true, stdio: 'ignore' })
-  child.unref()
-  child.on('error', error => {
-    message = error.message
+  const child = openWindow(stack.map(absolute), 'shell', false, reason => {
+    message = reason
     draw()
   })
   child.on('exit', code => {
@@ -182,11 +191,12 @@ function preview() {
 }
 
 function apply() {
-  if (!dirty()) {
+  const restored = installShaders(dirname(path), stack)
+  if (!dirty() && !restored) {
     message = 'Already saved'
     return
   }
-  source = save(config, source, stack)
+  if (dirty()) source = save(config, source, stack)
   saved = stack.slice()
   const reload = !process.argv.includes('--no-reload') && spawnSync('gdbus', [
     'call', '--session', '--dest', 'com.mitchellh.ghostty',
@@ -259,18 +269,20 @@ function handle(key: Key, input: string) {
   pass = Math.max(0, Math.min(pass, stack.length - 1))
 }
 
-emitKeypressEvents(stdin)
-stdin.setRawMode(true)
-stdout.write('\x1b[?1049h\x1b[?25l')
-process.on('exit', () => {
-  stdin.setRawMode(false)
-  stdout.write('\x1b[?25h\x1b[?1049l')
-})
-for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => process.exit())
-stdout.on('resize', draw)
-stdin.on('keypress', (input, key) => {
-  try { handle(key, input) }
-  catch (error) { message = (error as Error).message }
+if (!args.length) {
+  emitKeypressEvents(stdin)
+  stdin.setRawMode(true)
+  stdout.write('\x1b[?1049h\x1b[?25l')
+  process.on('exit', () => {
+    stdin.setRawMode(false)
+    stdout.write('\x1b[?25h\x1b[?1049l')
+  })
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => process.exit())
+  stdout.on('resize', draw)
+  stdin.on('keypress', (input, key) => {
+    try { handle(key, input) }
+    catch (error) { message = (error as Error).message }
+    draw()
+  })
   draw()
-})
-draw()
+}
