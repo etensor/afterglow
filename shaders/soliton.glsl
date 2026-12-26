@@ -1,50 +1,56 @@
-// Soliton · three precessing orbit planes in a breathing probability cloud.
+// Soliton · steady electron paths, with playback lighting the wake.
 void mainImage(out vec4 color, in vec2 pixel) {
-    color = texture(iChannel0, pixel / iResolution.xy);
+    color = texture(iChannel0, pixel/iResolution.xy);
     if (iFocus == 0) return;
-    vec3 ctl = iPalette[254].rgb;
-    bool live = abs(ctl.b - 173.0/255.0) < .003 && ctl.g < .003;
-    vec3 band = live ? iPalette[255].rgb : vec3(0.0);
-    float phase = live ? 6.2831853 * ctl.r : 0.0;
-    float age = max(0.0, iTime - iTimeCursorChange);
-    float kick = exp(-2.1*age);
     float h = max(14.0, iCurrentCursor.w);
-    vec2 center = iCurrentCursor.xy + vec2(iCurrentCursor.z,-h)*.5;
+    vec2 center = iCurrentCursor.xy + .5*vec2(iCurrentCursor.z,-h);
     vec2 p = (pixel-center)/h;
     float r = length(p);
-    if (r > 6.5 || r < .26) return;
+    if (r > 4.6 || r < .26) return;
+    float paper = 1.0-smoothstep(.103,.116,max(color.r,max(color.g,color.b)));
+    if (paper == 0.0) return;
 
-    float time = iTime*.48 + phase;
-    float radius = 2.65 + .26*sin(time) + .78*band.r + .52*kick;
-    // A passing photon compresses the cloud towards the new cursor.
-    float front = r - 4.2*age;
-    p *= 1.0 + .19*exp(-front*front)*kick;
-    vec2 axis = vec2(cos(time),sin(time));
-    float lobe = dot(p,axis) / r;
-    float density = lobe*lobe * r*r * exp(-.54*r*r);
-    vec3 ice = vec3(.17,.76,.96);
-    vec3 gold = vec3(1.,.61,.22);
-    vec3 light = mix(ice,gold,.5+.5*lobe) * (.10+.14*band.g) * density;
+    vec3 ctl = iPalette[254].rgb;
+    bool live = abs(ctl.b-173.0/255.0) < .003 && ctl.g < .003;
+    vec3 band = live ? iPalette[255].rgb : vec3(0.0);
+    float age = max(0.0,iTime-iTimeCursorChange);
+    float typing = exp(-2.0*age);
+    vec3 ice = vec3(.22,.72,.94);
+    vec3 gold = vec3(1.0,.65,.30);
+
+    // Precession and orbital phase depend only on elapsed time. The cloud
+    // breathes with the bass without displacing the orbit or the particle.
+    float spin = .092*iTime;
+    vec2 axis = vec2(cos(spin),sin(spin));
+    float lobe = dot(p,axis);
+    float density = lobe*lobe*exp(-.55*r*r);
+    vec3 light = mix(ice,gold,smoothstep(-1.5,1.5,lobe))
+               * density*(.073+.10*band.r+.046*typing);
 
     for (int i=0; i<3; ++i) {
         float k = float(i);
-        float angle = 1.047198*k + .28*iTime + .35*sin(time+k) + .32*kick;
+        float angle = spin + 1.04719755*k;
         vec2 a = vec2(cos(angle),sin(angle));
-        vec2 q = vec2(dot(p,a),dot(p,vec2(-a.y,a.x)));
-        float tilt = .36 + .15*cos(time+2.1*k);
-        vec2 ellipse = vec2(q.x,q.y/tilt);
-        float d = abs(length(ellipse)-radius);
-        float orbit = (.07+.09*band.g)*exp(-d*13.0) + .021*exp(-d*2.8);
-        float theta = iTime*(1.25+.24*k) + 2.0944*k + phase + .55*kick;
+        float tilt = .42 + .085*cos(1.6*spin+2.0944*k);
+        vec2 q = vec2(dot(p,a), dot(p,vec2(-a.y,a.x)));
+        vec2 plane = vec2(q.x,q.y/tilt);
+        float radius = 2.52+.21*k;
+        float d = abs(length(plane)-radius);
+        float line = .055*exp(-14.0*d) + .014*exp(-3.2*d);
+
+        // Offset the brightest part of each trail behind its leading tip.
+        float theta = iTime*(.44+.05*k) + 2.0944*k;
         vec2 dir = vec2(cos(theta),sin(theta));
-        vec2 offset = q - radius * vec2(dir.x,dir.y*tilt);
+        vec2 offset = q - radius*vec2(dir.x,dir.y*tilt);
         float d2 = dot(offset,offset);
-        float tail = smoothstep(.76,1.0,dot(ellipse,dir)/max(length(ellipse),.01));
-        float glow = (.34 + band.b*.5)*exp(-12.0*d2);
-        vec3 tint = mix(ice,gold, .5+.5*cos(k*2.0944+band.b));
-        light += tint*(orbit*(1.0+3.4*tail)+glow) + vec3(.9,.93,1.)*exp(-180.0*d2);
+        vec2 behind = vec2(dir.y,-dir.x);
+        vec2 unit = plane/length(plane);
+        float tail = smoothstep(.5,1.0,dot(unit,dir))
+                   * smoothstep(-.025,.23,dot(unit,behind));
+        vec3 tint = i == 0 ? ice : (i == 1 ? gold : vec3(.53,.86,.74));
+        float halo = (.22+.16*band.r+.09*typing)*exp(-11.0*d2);
+        light += tint*(line*(1.0+tail*(2.2+2.0*band.g))+halo);
+        light += mix(tint,vec3(1.0),.75)*(.49+.21*band.b)*exp(-105.0*d2);
     }
-    float mask = 1.0-smoothstep(.10,.32,length(color.rgb));
-    float energy = .46 + .54*kick + .54*band.r;
-    color.rgb += min(light*energy,vec3(.84))*color.a*mask*smoothstep(.32,.68,r);
+    color.rgb += min(light,vec3(.86))*paper*color.a*smoothstep(.30,.64,r);
 }

@@ -12,11 +12,11 @@ Five Epic shaders ship with Afterglow. Launch a separate window with `afterglow 
 
 | Vibe | What moves |
 | --- | --- |
-| `soliton` | Three electrons trace tilted orbits through a two-lobed cloud. Cursor movement pulls the orbits inward. Bass expands them and treble lights the particles. |
-| `fibonacci` | A wide golden-angle spiral turns slowly in blue, sage and amber. Each cursor move sends a ripple across the stars. |
+| `soliton` | Three electrons orbit the cursor at a steady pace. Bass lights the cloud, mids trace the trails and treble brightens the tips. |
+| `fibonacci` | A golden-angle star field turns slowly around the center of the pane, independent of the cursor. Bass, mids and treble light up blue, sage and amber stars respectively. |
 | `flux` | A spinning dipole contracts with typing. Pulses follow the field lines, picking up speed with playback. |
-| `acid` | Slow liquid contours bend toward cursor activity. Bass stretches the field, mids brighten its edges and highs shift its colors. |
-| `resonance` | Seven coupled waves ripple along the bottom edge and swell under the cursor. |
+| `acid` | Slow liquid contours flow across the pane. Bass and mids brighten the field and highs shift its colors. |
+| `resonance` | Seven slow waves ripple along the bottom edge. Bass shapes the swell and mids and highs add light and color. |
 
 Ghostty supplies cursor changes, so navigation and terminal output can trigger motion too. The `halftone` and `tunnel` presets use dedicated shaders that add texture to dark backgrounds and preserve brighter text. The raw third-party effects remain available in the library.
 
@@ -36,7 +36,7 @@ Each command starts a separate Ghostty GTK instance in the current working direc
 
 ### Playback sync (experimental)
 
-With `--audio` or **a** in the editor, Afterglow adds Resonance and starts `parec` in that window. It reads the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service. The analyzer runs locally on 40 ms frames and discards samples after calculating bass, midrange and treble levels. Bass shapes the swell, mids change the ripples, highs shift the hue and the low bands drive phase speed.
+With `--audio` or **a** in the editor, Afterglow adds Resonance and starts `parec` in that window. It reads the default output monitor through PulseAudio or PipeWire's PulseAudio compatibility service. The analyzer runs locally on 40 ms frames and discards samples after calculating bass, midrange and treble levels. The bands shape the effects' swell, glow and color. The low bands also drive the pulse phase in Flux.
 
 All five Epic shaders read the same audio signal. The helper sends OSC 4 updates to palette slots 254 and 255. Apps using those indexed colors may change appearance. Close the launched shell or agent to stop the monitor. Ordinary previews and `afterglow resonance` run the quieter autonomous animation. Use Ghostty 1.4 with shader animation enabled.
 

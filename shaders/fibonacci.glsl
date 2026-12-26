@@ -21,33 +21,43 @@ vec2 nearestStar(float radius, float turns) {
 
 void mainImage(out vec4 color, in vec2 pixel) {
     color = texture(iChannel0,pixel/iResolution.xy);
-    if (iFocus == 0) return;
-    vec3 ctl = iPalette[254].rgb;
-    bool live = abs(ctl.b - 173.0/255.0) < .003 && ctl.g < .003;
-    vec3 band = live ? iPalette[255].rgb : vec3(0.0);
-    float phase = live ? ctl.r*6.2831853 : 0.0;
-    float age = max(0.0,iTime-iTimeCursorChange);
-    float h = max(14.0,iCurrentCursor.w);
-    vec2 p = (pixel-iCurrentCursor.xy-vec2(iCurrentCursor.z,-h)*.5)/h;
-    float r = length(p);
-    if (r > 17.0 || r < .45) return;
+    float paper = 1.0-smoothstep(.103,.116,max(color.r,max(color.g,color.b)));
+    if (paper == 0.0) return;
 
-    float swell = 1.0-exp(-.94*age);
-    float front = r-5.9*age;
-    float impulse = exp(-.38*front*front);
-    float extent = 8.0 + 6.0*swell + 2.6*band.r;
-    float fade = 1.0-smoothstep(.38*extent,extent,r);
-    if (fade < .001) return;
-    float clock = .24*iTime+phase;
-    float turns = (atan(p.y,p.x)-.104*iTime-.13*sin(clock)-.04*impulse)/6.2831853;
-    float pitch = .46 + .027*swell + .015*band.r;
-    vec2 seed = nearestStar(r*(1.0+.044*impulse)/pitch,turns);
-    float glint = .5+.5*cos(seed.y*2.1-clock*2.0);
-    float arm = .5+.5*cos(18.85*turns + .98*r - clock);
-    vec3 dust = mix(vec3(.29,.57,.73),vec3(.52,.80,.69),arm);
-    vec3 tint = mix(dust,vec3(1.0,.69,.36),smoothstep(.68,1.0,glint+.13*band.b));
-    float star = exp(-seed.x*52.0)+.19*exp(-seed.x*9.0);
-    float power = .23+.21*glint+.22*band.g+.3*impulse+.12*arm;
-    float ink = 1.0-smoothstep(.10,.31,length(color.rgb));
-    color.rgb += tint*(star*power+.026*arm*arm)*fade*ink*color.a;
+    // A single co-rotating coordinate system for the stars and their arms.
+    // Limit the tangential speed on large displays to about 10 px/s.
+    vec2 p = pixel-.5*iResolution.xy;
+    float span = length(iResolution.xy)*.5;
+    float r = length(p);
+    if (r < .5) return;
+    float speed = min(.021,10.0/span);
+    float angle = atan(p.y,p.x)-speed*iTime;
+    float pitch = clamp(min(iResolution.x,iResolution.y)*.022,8.0,22.0);
+    vec2 seed = nearestStar(r/pitch,fract(angle/6.2831853));
+
+    vec3 ctl = iPalette[254].rgb;
+    bool live = abs(ctl.b-173.0/255.0) < .003 && ctl.g < .003;
+    vec3 band = live ? iPalette[255].rgb : vec3(0.0);
+
+    // A logarithmic sweep picks out groups of golden-angle seeds. Each
+    // seed keeps its own color and responds to just one part of the mix.
+    float u = r/span;
+    float sweep = 5.0*angle + 10.0*log(1.0+4.0*u);
+    float arm = smoothstep(-.72,.98,cos(sweep));
+    float group = fract(seed.y*.754877666);
+    vec3 tint = vec3(.32,.60,.83);
+    float level = band.r;
+    if (group > .42) {
+        tint = vec3(.48,.80,.67);
+        level = band.g;
+    }
+    if (group > .82) {
+        tint = vec3(1.0,.70,.37);
+        level = band.b;
+    }
+    float star = exp(-seed.x*67.0) + .16*exp(-seed.x*10.0);
+    float halo = .012*arm*arm*(1.0+.65*band.r);
+    float fade = smoothstep(0.0,.07,u)*(1.0-smoothstep(.68,1.06,u));
+    float power = (.045+.117*arm)*(1.0+.67*level);
+    color.rgb += (tint*star*power + vec3(.37,.64,.79)*halo)*fade*paper*color.a;
 }
