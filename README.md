@@ -60,6 +60,7 @@ If you keep several coding agents open, it helps to tell them apart at a glance:
 afterglow launch codex                 # Soliton
 afterglow launch claude                # Flux
 afterglow launch codex fibonacci       # or any look you like
+afterglow launch claude retro --audio  # yours or a ghostfx preset, with music
 ```
 
 Each one opens in its own window, in the folder you're in, with its own shaders.
@@ -133,6 +134,8 @@ More mixes include `ion`, `ember`, `echo`, `analog`, `halftone`, `tunnel`, `supe
 
 Names take up to 32 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Each vibe lives in `~/.config/afterglow/vibes/<name>.json` under the same XDG config root. Personal mixes override built-ins except `off`. Use `afterglow --replace daily` to overwrite an existing mix with the applied stack. Remove its JSON file to forget it. A missing shader cancels the switch before the config is written.
 
+Presets saved in [ghostfx](https://github.com/etensor/ghostfx) show up here too, marked `(ghostfx)`, and work anywhere a vibe does, `launch` and `--audio` included. If both have a name, Afterglow's is used. Names that don't fit the rule above are skipped. Afterglow never changes ghostfx's file, and your vibes show up there the same way.
+
 </details>
 
 <details>
@@ -149,7 +152,7 @@ All five main shaders read the same audio signal. The helper sends OSC 4 updates
 
 Ghostty supplies cursor changes, so navigation and terminal output can trigger motion too. The `halftone` and `tunnel` presets use dedicated shaders that add texture to dark backgrounds and preserve brighter text. The raw third-party effects remain available in the library.
 
-`afterglow --add` clones a repository into `~/.config/ghostty/collections/OWNER/REPO` and links its shaders into `~/.config/ghostty/shaders/ghostty/`. Existing files take precedence. To remove a collection, delete its folder. [ghostfx](https://github.com/etensor/ghostfx) uses the same folders, so a collection added from either tool shows up in both. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
+`afterglow --add` clones a repository into `~/.config/ghostty/collections/OWNER/REPO` and links its shaders into `~/.config/ghostty/shaders/ghostty/`. Existing files take precedence. To remove a collection, delete its folder. [ghostfx](https://github.com/etensor/ghostfx) uses the same folders, so a collection added from either tool shows up in both. So do the coloured shaders it makes, like `cursor_lambda@green.glsl`. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
 
 Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. Existing passes outside the library appear too. A `!` flags a missing file.
 

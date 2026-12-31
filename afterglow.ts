@@ -13,6 +13,7 @@ import { library, parse, save } from './stack.ts'
 const root = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
 const path = join(root, 'ghostty/config.ghostty')
 const folder = join(root, 'afterglow/vibes')
+const ghostfx = join(root, 'ghostfx/presets.json')
 const args = process.argv.slice(2).filter(arg => arg !== '--no-reload')
 if (args.includes('--help')) {
   console.log('afterglow [NAME] [--no-reload]\nafterglow launch shell|codex|claude [VIBE] [--audio]\nafterglow --add [OWNER/REPO]\nafterglow --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
@@ -40,7 +41,8 @@ let draftName = ''
 let choices: string[] = []
 let selected = 0
 const dirty = () => stack.length !== saved.length || stack.some((file, i) => file !== saved[i])
-const readVibe = (name: string) => loadVibe(folder, dirname(path), name)
+const readVibe = (name: string) => loadVibe(folder, dirname(path), name, ghostfx)
+const label = (name: string) => names(folder).includes(name) ? vibeLabel(name) : name + ' (ghostfx)'
 const describe = (paths: string[]) => paths.map(file => basename(file, '.glsl')).join(' → ') || 'no shaders'
 
 function windowShaders(passes: string[], audio: boolean) {
@@ -79,9 +81,9 @@ function command() {
   } else if (args.length === 1 && action === '--list') {
     parse(source, path).forEach((file, i) => console.log(i + 1, clean(file)))
   } else if (args.length === 1 && action === '--vibes') {
-    for (const vibe of names(folder)) {
-      try { console.log(vibeLabel(vibe).padEnd(19), clean(describe(readVibe(vibe)))) }
-      catch (error) { console.log(vibeLabel(vibe).padEnd(19), clean((error as Error).message)) }
+    for (const vibe of names(folder, ghostfx)) {
+      try { console.log(label(vibe).padEnd(19), clean(describe(readVibe(vibe)))) }
+      catch (error) { console.log(label(vibe).padEnd(19), clean((error as Error).message)) }
     }
   } else if (args.length === 2 && ['--save', '--replace'].includes(action)) {
     saveVibe(folder, name, saved, action === '--replace')
@@ -158,7 +160,7 @@ function draw() {
         let detail: string
         try { detail = describe(readVibe(name)) }
         catch (error) { detail = (error as Error).message }
-        const row = fit((active ? '› ' : '  ') + vibeLabel(name).padEnd(17) + ' ' + clean(detail), w)
+        const row = fit((active ? '› ' : '  ') + label(name).padEnd(17) + ' ' + clean(detail), w)
         lines.push(active ? paint(mint, row) : row)
       }
     }
@@ -259,7 +261,7 @@ function handle(key: Key, input: string) {
     draftName = ''
     modal = 'save'
   } else if (name === 'v') {
-    choices = names(folder)
+    choices = names(folder, ghostfx)
     selected = 0
     modal = 'load'
   } else if (name === 'tab' || name === 'left' || name === 'right') {

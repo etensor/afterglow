@@ -15,7 +15,19 @@ function checkName(name: string) {
   if (!valid.test(name)) throw new Error('Use 1–32 lowercase letters, digits, _ or - starting with a letter or digit')
 }
 
-export function names(folder: string) {
+// Looks saved in ghostfx. Its file belongs to it, so anything odd in there is
+// skipped, and so are names that could not be typed here.
+function shared(file: string) {
+  try {
+    const { presets } = JSON.parse(readFileSync(file, 'utf8'))
+    return new Map(Object.entries(presets as object).filter(([name, paths]) => valid.test(name) && Array.isArray(paths)))
+  } catch {
+    return new Map<string, unknown>()
+  }
+}
+
+// Afterglow's own names, then the ones only ghostfx has when given its file.
+export function names(folder: string, ghostfx?: string) {
   const result = new Set([...presets.keys(), ...collection.keys()])
   try {
     for (const file of readdirSync(folder).sort()) {
@@ -25,10 +37,11 @@ export function names(folder: string) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
+  if (ghostfx) for (const name of shared(ghostfx).keys()) result.add(name)
   return [...result]
 }
 
-export function loadVibe(folder: string, root: string, name: string): string[] {
+export function loadVibe(folder: string, root: string, name: string, ghostfx?: string): string[] {
   checkName(name)
   if (name === 'off') return []
   let paths: unknown
@@ -38,6 +51,7 @@ export function loadVibe(folder: string, root: string, name: string): string[] {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     const preset = presets.get(name)
     paths = preset?.map(id => 'shaders/ghostty/' + id + '.glsl') ?? collection.get(name)?.slice()
+    if (!paths && ghostfx) paths = shared(ghostfx).get(name)
     if (!paths) throw new Error('Unknown vibe. Run afterglow --vibes')
   }
   if (!Array.isArray(paths)) throw new Error('Invalid vibe file')
