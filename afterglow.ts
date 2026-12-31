@@ -11,7 +11,8 @@ import { openWindow } from './launch.ts'
 import { library, parse, save } from './stack.ts'
 
 const root = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-const path = join(root, 'ghostty/config.ghostty')
+// Ghostty's older file name still works, and most people have that one.
+const path = ['ghostty/config.ghostty', 'ghostty/config'].map(file => join(root, file)).find(file => existsSync(file)) ?? join(root, 'ghostty/config.ghostty')
 const folder = join(root, 'afterglow/vibes')
 const ghostfx = join(root, 'ghostfx/presets.json')
 const args = process.argv.slice(2).filter(arg => arg !== '--no-reload')

@@ -154,7 +154,7 @@ Ghostty supplies cursor changes, so navigation and terminal output can trigger m
 
 `afterglow --add` clones a repository into `~/.config/ghostty/collections/OWNER/REPO` and links its shaders into `~/.config/ghostty/shaders/ghostty/`. Existing files take precedence. To remove a collection, delete its folder. [ghostfx](https://github.com/etensor/ghostfx) uses the same folders, so a collection added from either tool shows up in both. So do the coloured shaders it makes, like `cursor_lambda@green.glsl`. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
 
-Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. Existing passes outside the library appear too. A `!` flags a missing file.
+Afterglow reads `~/.config/ghostty/config.ghostty`, or `config` if that is the one you have, and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. Existing passes outside the library appear too. A `!` flags a missing file.
 
 </details>
 
