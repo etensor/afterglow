@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { emitKeypressEvents, type Key } from 'node:readline'
 import { stdin, stdout } from 'node:process'
 import { loadVibe, names, saveVibe } from './vibes.ts'
-import { bundledFiles, currentPath, epicFiles, installShaders, shaderPath, vibeLabel } from './collection.ts'
+import { addCollection, bundledFiles, currentPath, epicFiles, home, installShaders, shaderPath, suggested, vibeLabel } from './collection.ts'
 import { openWindow } from './launch.ts'
 import { library, parse, save } from './stack.ts'
 
@@ -15,7 +15,7 @@ const path = join(root, 'ghostty/config.ghostty')
 const folder = join(root, 'afterglow/vibes')
 const args = process.argv.slice(2).filter(arg => arg !== '--no-reload')
 if (args.includes('--help')) {
-  console.log('afterglow [NAME] [--no-reload]\nafterglow launch shell|codex|claude [VIBE] [--audio]\nafterglow --install | --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
+  console.log('afterglow [NAME] [--no-reload]\nafterglow launch shell|codex|claude [VIBE] [--audio]\nafterglow --add [OWNER/REPO]\nafterglow --list | --vibes | --save NAME | --replace NAME\n\nEdit ' + path +
     '\nSpace selects · Tab switches panes · +/- moves · s saves vibe · v loads · p previews · a previews with audio · Enter applies · q quits')
   process.exit()
 }
@@ -49,6 +49,13 @@ function windowShaders(passes: string[], audio: boolean) {
   return mix.map(absolute)
 }
 
+function add(name: string) {
+  const { repo, stale, total, added } = addCollection(dirname(path), name)
+  if (stale) console.error('Could not update ' + repo + ' · using the copy already here')
+  console.log(repo + ' · ' + total + ' shaders, ' + added.length + ' new')
+  if (added.length) console.log(added.join(' '))
+}
+
 function command() {
   const [action, name] = args
   if (action === 'launch' && args.length > 1) {
@@ -63,8 +70,12 @@ function command() {
       process.exitCode = 1
     })
   } else if (args.length === 1 && action === '--install') {
-    const count = installShaders(dirname(path), bundledFiles)
-    console.log('Linked ' + count + ' shaders in ' + join(dirname(path), 'shaders/ghostty'))
+    add(home)
+  } else if (args.length === 1 && action === '--add') {
+    for (const [repo, about] of suggested) console.log(repo.padEnd(28), about)
+    console.log('\nAdd one with afterglow --add OWNER/REPO. Any GitHub repo with .glsl files works.')
+  } else if (args.length === 2 && action === '--add') {
+    add(name)
   } else if (args.length === 1 && action === '--list') {
     parse(source, path).forEach((file, i) => console.log(i + 1, clean(file)))
   } else if (args.length === 1 && action === '--vibes') {

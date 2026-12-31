@@ -4,20 +4,21 @@
 
 ![Soliton, Fibonacci, Flux and Acid reacting to typing](epic.gif)
 
-Afterglow is a set of original shaders for [Ghostty](https://ghostty.org) on Linux, and a small
-editor for mixing them. Electrons orbit your cursor. A magnetic field tightens as you type.
+Afterglow makes [Ghostty](https://ghostty.org) shaders on Linux move with your typing and your music,
+and gives you a small editor for mixing them. Electrons orbit your cursor. A magnetic field tightens as you type.
 Put some music on and the bass, mids and highs drive the light.
 
 <sub>The preview is rendered offscreen, with simulated typing and sound.</sub>
 
 ## Try it
 
-You need Ghostty 1.4 and Node.js 24 or newer. There are no npm packages to install.
+You need Ghostty 1.4, git and Node.js 24 or newer. There are no npm packages to install.
 
 ```sh
 git clone https://github.com/etensor/afterglow
 cd afterglow
 mkdir -p ~/.local/bin && ln -s "$PWD/afterglow.ts" ~/.local/bin/afterglow
+afterglow --add etensor/gtty-shaders     # download the shaders
 
 afterglow launch shell soliton           # one new window, your setup untouched
 afterglow launch shell soliton --audio   # the same, listening to your music
@@ -37,6 +38,17 @@ Keep the folder where it is, and make sure `~/.local/bin` is in your PATH.
 | `resonance` | Seven slow waves ripple along the bottom edge. Bass shapes the swell and mids and highs add light and color. |
 
 `halftone` and `tunnel` are there too, for quieter texture on dark backgrounds.
+
+They live in [gtty-shaders](https://github.com/etensor/gtty-shaders), my shader collection, with new
+ones added over time. Bring in other collections the same way:
+
+```sh
+afterglow --add sahaj-b/cursor-shaders       # cursor trails, ripples and booms
+afterglow --add hackrdotsh/ghostty-shaders   # CRTs, bloom, glitches and more
+afterglow --add OWNER/REPO                   # any GitHub repo with .glsl files
+```
+
+Run the same command again to update one. Files of yours with the same name are never replaced.
 
 Like one? `afterglow soliton` applies it to every Ghostty window. `afterglow off` clears it.
 
@@ -117,7 +129,7 @@ afterglow off              # clear all passes
 afterglow daily            # restore your mix
 ```
 
-More mixes include `ion`, `ember`, `echo`, `analog`, `halftone`, `tunnel`, `supernova` and `dynamo`. Check `afterglow --vibes` for the files each needs.
+More mixes include `ion`, `ember`, `echo`, `analog`, `halftone`, `tunnel`, `supernova` and `dynamo`. Some use shaders from the two other collections above; `afterglow --vibes` shows what each needs.
 
 Names take up to 32 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Each vibe lives in `~/.config/afterglow/vibes/<name>.json` under the same XDG config root. Personal mixes override built-ins except `off`. Use `afterglow --replace daily` to overwrite an existing mix with the applied stack. Remove its JSON file to forget it. A missing shader cancels the switch before the config is written.
 
@@ -137,9 +149,9 @@ All five main shaders read the same audio signal. The helper sends OSC 4 updates
 
 Ghostty supplies cursor changes, so navigation and terminal output can trigger motion too. The `halftone` and `tunnel` presets use dedicated shaders that add texture to dark backgrounds and preserve brighter text. The raw third-party effects remain available in the library.
 
-Run `afterglow --install` to link all seven files into `~/.config/ghostty/shaders/ghostty/`. Applying a preset links its shaders on demand. Existing files take precedence. Previews can read directly from the checkout. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
+`afterglow --add` clones a repository into `~/.config/ghostty/collections/OWNER/REPO` and links its shaders into `~/.config/ghostty/shaders/ghostty/`. Existing files take precedence. To remove a collection, delete its folder. [ghostfx](https://github.com/etensor/ghostfx) uses the same folders, so a collection added from either tool shows up in both. Old profiles using `shaders/afterglow/` resolve to the new paths, and the next apply updates those paths in the config. Old copies stay available for recovering local edits.
 
-Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. For more mixes, add shaders such as [sahaj-b's cursor shaders](https://github.com/sahaj-b/ghostty-cursor-shaders). Existing passes outside the library appear too. A `!` flags a missing file.
+Afterglow reads `~/.config/ghostty/config.ghostty` and scans `~/.config/ghostty/shaders/ghostty/*.glsl` at launch. It respects `XDG_CONFIG_HOME`. Existing passes outside the library appear too. A `!` flags a missing file.
 
 </details>
 

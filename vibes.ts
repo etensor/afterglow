@@ -1,7 +1,7 @@
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { collection, currentPath, shaderPath } from './collection.ts'
+import { bundledFiles, collection, currentPath, home, shaderPath } from './collection.ts'
 
 const presets = new Map([
   ['focus', ['cursor_tail']],
@@ -46,7 +46,8 @@ export function loadVibe(folder: string, root: string, name: string): string[] {
       throw new Error('Invalid shader path')
     }
     if (!statSync(shaderPath(root, currentPath(path)), { throwIfNoEntry: false })?.isFile()) {
-      throw new Error('Missing shader · ' + path)
+      const hint = bundledFiles.includes(currentPath(path)) ? ' · run afterglow --add ' + home : ''
+      throw new Error('Missing shader · ' + path + hint)
     }
   }
   return paths.map(currentPath)
